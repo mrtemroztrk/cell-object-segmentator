@@ -1,0 +1,25 @@
+{
+  "image_pair_id": "pair_0184d4c9",
+  "t0_image": "images/train/2-E4.tif",
+  "t1_image": "images/train/2-E4.tif",
+  "objects_t0": [
+    {
+      "object_id": "A1",
+      "bbox": [
+        542,
+        305,
+        567,
+        330
+      ],
+      "mask_path": "masks/train/pair_0184d4c9_a1.png",
+      "status": "unknown",
+      "next_time_step_ids": [],
+      "metrics": {
+        "area_pixels": 444,
+        "mean_color_intensity": 128.0,
+        "eccentricity": 0.0
+      }
+    }
+  ],
+  "objects_t1": []
+}

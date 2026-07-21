@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cell & Organoid Temporal Detector V2</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="dark-theme">
+    
+    <header class="app-navbar">
+        <div class="nav-brand">
+            <div class="logo-box">
+                <i data-lucide="scan"></i>
+            </div>
+            <div class="brand-titles">
+                <h2>CellDetect <span class="v2-glow">PRO V2</span></h2>
+                <p>Organoid & Cell Segmentation Engine</p>
+            </div>
+        </div>
+
+        <div class="nav-center-status">
+            <div class="pair-status-pill" id="activePairPill">
+                <i data-lucide="layers"></i>
+                <span id="activePairName">No Pair Selected — Choose from 54 Experiments</span>
+            </div>
+        </div>
+
+        <div class="nav-actions">
+            <div class="gpu-pill" id="gpuPill">
+                <div class="pulse-dot"></div>
+                <div class="gpu-text">
+                    <span class="gpu-model" id="gpuName">NVIDIA GTX 1650 Ti</span>
+                    <span class="gpu-vram" id="gpuMem">VRAM: 4.0 GB</span>
+                </div>
+            </div>
+            <div class="coord-pill" id="coordPill">
+                <i data-lucide="crosshair"></i>
+                <span id="coordDisplay">(0, 0)</span>
+            </div>
+
+             <button class="btn-navbar-action btn-xai-guide" id="btnXaiGuide" title="Calculation & Parameter Guide (XAI)">
+                <i data-lucide="help-circle"></i> 📐 Calculation & Parameter Guide
+            </button>
+
+            <button class="btn-navbar-action" id="btnHeaderExport" title="Export Excel Report">
+                <i data-lucide="file-spreadsheet"></i> Export Excel
+            </button>
+        </div>
+    </header>
+
+    <div class="app-workspace">
+        
+        <aside class="sidebar">
+            
+            <div class="sidebar-tabs">
+                <button class="tab-btn active" data-tab="tabPairs"><i data-lucide="folder-git2"></i> Experiments</button>
+                <button class="tab-btn" data-tab="tabModels"><i data-lucide="sliders"></i> Segmenter</button>
+                <button class="tab-btn" data-tab="tabUpload"><i data-lucide="upload-cloud"></i> Upload</button>
+            </div>
+
+            <div class="tab-content active" id="tabPairs">
+                <div class="section-title">
+                    <i data-lucide="search"></i>
+                    <span>54 Experiment Pairs (Day 1 vs Day 6)</span>
+                </div>
+                <div class="search-box">
+                    <i data-lucide="search" class="search-icon"></i>
+                    <input type="text" id="pairSearchInput" placeholder="Search experiment (e.g. BK52_1)...">
+                </div>
+                <div class="pair-list-container" id="pairListContainer">
+                    <div class="loading-spinner"><i data-lucide="loader-2" class="spin"></i> Loading 54 pairs...</div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="tabModels">
+                
+                <div class="section-title">
+                    <i data-lucide="cpu"></i>
+                    <span>Engine Selection</span>
+                </div>
+
+                <div class="engine-cards">
+                    <div class="engine-card active" data-engine="cellpose" id="cardCellpose"
+                         title="Cellpose: Universal segmentation model that predicts cell and organoid boundaries via vector flow. The Cyto3 model is the most current version.">
+                        <div class="engine-header">
+                            <i data-lucide="box"></i>
+                            <h4>Cellpose</h4>
+                        </div>
+                        <p>Universal organoid & cell boundary flow</p>
+                    </div>
+                    <div class="engine-card" data-engine="omnipose" id="cardOmnipose"
+                         title="Omnipose: High-precision distance flow segmentation for touching cells or cells with complex morphology. Ideal for bacteria and elongated cells.">
+                        <div class="engine-header">
+                            <i data-lucide="disc"></i>
+                            <h4>Omnipose</h4>
+                        </div>
+                        <p>High-precision distance flow for touching cells</p>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label title="Select target image: Day 1 (T0 = initial time point) or Day 6 (T1 = time point after 6 days). You need to run segmentation separately for each time point.">Target Image:</label>
+                    <div class="target-toggle">
+                        <button class="target-btn active" data-target="day1" id="btnTargetDay1"
+                                title="Day 1 (T0): Cell/organoid image at the experiment start time point.">Day 1 (T0)</button>
+                        <button class="target-btn" data-target="day6" id="btnTargetDay6"
+                                title="Day 6 (T1): Follow-up image after 6 days. To observe cell growth, migration, and morphological changes.">Day 6 (T1)</button>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="modelTypeSelect" title="Pre-trained model weights to use. Each model is optimized for different cell types. Cyto3 is the best choice for general cytoplasm/organoid.">Model Checkpoint:</label>
+                    <select id="modelTypeSelect" class="styled-select"></select>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <label title="Estimated cell/organoid diameter in pixels. 0 = automatic estimation (model determines diameter based on the image). Typical range for organoids is 30-60 px.">Cell / Organoid Diameter (px):</label>
+                        <span class="badge-val" id="valDiameter">30.0</span>
+                    </div>
+                    <input type="range" id="diameterInput" min="0" max="100" step="1" value="30">
+                    <span class="field-hint">0 = Automatic size estimation. Organoid: 30-60 px, Cell: 15-30 px.</span>
+                </div>
+
+                <details class="advanced-panel">
+                    <summary><i data-lucide="sliders-horizontal"></i> Advanced Settings (Advanced Parameters)</summary>
+                    <div class="advanced-content">
+                        <div class="slider-group">
+                            <div class="slider-header">
+                                <label title="Flow threshold: Controls the model's confidence in cell boundaries. Range 0.0-1.0. Low values (e.g. 0.2) mean fewer but more accurate cell boundaries. High values (e.g. 0.8) detect more cells but may increase false boundaries.">Flow Threshold:</label>
+                                <span class="badge-val" id="valFlow">0.40</span>
+                            </div>
+                            <input type="range" id="flowThresholdInput" min="0.0" max="1.0" step="0.05" value="0.40">
+                            <span class="field-hint">Boundary sensitivity: Low → selective (fewer cells), High → sensitive (more cells).</span>
+                        </div>
+
+                        <div class="slider-group" style="margin-top: 10px;">
+                            <div class="slider-header">
+                                <label title="Cell probability threshold: Threshold value for each pixel's probability of belonging to a cell. Range -6.0 to +6.0. Default is -1.0. Low values (e.g. -3.0) find faint/weak cells as well. High values (e.g. 2.0) select only prominent cells.">Cell Prob Threshold:</label>
+                                <span class="badge-val" id="valCellProb">-1.00</span>
+                            </div>
+                            <input type="range" id="cellProbInput" min="-6.0" max="6.0" step="0.5" value="-1.0">
+                            <span class="field-hint">Probability threshold: Low → more objects, High → more prominent objects.</span>
+                        </div>
+                    </div>
+                </details>
+
+                <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+                    <button class="btn-run-segment" id="btnRunSegment">
+                        <i data-lucide="play"></i> Run Detection & Analysis
+                    </button>
+                    <button class="btn-run-segment" id="btnMatchCells" style="background: linear-gradient(135deg, var(--accent-purple), #7C3AED); box-shadow: 0 4px 14px rgba(139,92,246,0.4);"
+                            title="Matches cells in Day 1 and Day 6 images by their centroid points. Predicts which cells correspond to the same cell. Segmentation must have been run on both time points.">
+                        <i data-lucide="shuffle"></i> Match Cells
+                    </button>
+                </div>
+            </div>
+
+            <div class="tab-content" id="tabUpload">
+                <div class="section-title">
+                    <i data-lucide="upload-cloud"></i>
+                    <span>Custom Image Upload</span>
+                </div>
+                <div class="drop-zone" id="uploadZone">
+                    <i data-lucide="cloud-upload" class="drop-icon"></i>
+                    <h3>Drag & Drop Files Here</h3>
+                    <p>Or click to select photo pair from computer</p>
+                    <input type="file" id="fileInput" multiple accept="image/*" class="hidden-input">
+                </div>
+            </div>
+
+        </aside>
+
+        <main class="main-content">
+            
+            <div class="canvas-toolbar">
+                <div class="toolbar-group">
+                    <button class="tool-btn" id="btnPreviewMode" title="Preview Mode - only analyze visible region"><i data-lucide="crop"></i> Preview</button>
+                    <button class="tool-btn active" id="btnNormSize" title="Normalize display dimensions so different resolution images match visual size"><i data-lucide="scaling"></i> Normalize</button>
+                    <button class="tool-btn active" id="btnSyncZoom" title="Synchronize Pan & Zoom"><i data-lucide="link"></i> Sync</button>
+                    <button class="tool-btn" id="btnResetView" title="Reset View"><i data-lucide="rotate-ccw"></i> Reset</button>
+                    <button class="tool-btn" id="btnGridToggle" title="Show/hide grid. Useful for evaluating cell positions with a coordinate system."><i data-lucide="grid"></i> Grid</button>
+                </div>
+
+                <div class="toolbar-group" id="gridControls" style="display:none; align-items:center; gap:6px;">
+                    <label class="slider-inline-label" title="Grid cell size (in pixels).">Grid:</label>
+                    <input type="range" id="gridSizeInput" min="20" max="500" step="10" value="100" class="opacity-slider" style="width:50px;">
+                    <span class="badge-val" id="valGridSize" style="font-size:0.65rem;">100</span>
+                    <input type="range" id="gridOpacityInput" min="5" max="100" step="5" value="20" class="opacity-slider" style="width:50px;" title="Grid opacity">
+                    <span class="badge-val" id="valGridOpacity" style="font-size:0.65rem;">%20</span>
+                    <button class="tool-btn active" id="btnGridCoords" title="Show/hide grid coordinate labels." style="padding:2px 5px;font-size:0.65rem;"><i data-lucide="text" style="width:12px;height:12px;"></i></button>
+                </div>
+
+                <div class="toolbar-group">
+                    <label class="slider-inline-label">Overlay Opacity:</label>
+                    <input type="range" id="opacitySlider" min="0" max="100" value="65" class="opacity-slider">
+                    <span class="badge-val" id="valOpacity">65%</span>
+                </div>
+
+                <div class="toolbar-group">
+                    <button class="mode-btn active" data-mode="overlay" id="btnModeOverlay">Overlay</button>
+                    <button class="mode-btn" data-mode="mask" id="btnModeMask">Mask Only</button>
+                    <button class="mode-btn" data-mode="raw" id="btnModeRaw">Raw</button>
+                </div>
+            </div>
+
+            <div class="dual-viewport-grid">
+                
+                <div class="viewport-card">
+                    <div class="viewport-header">
+                        <div class="vp-title">
+                            <span class="day-badge day1">DAY 1</span>
+                            <span id="titleA">Timepoint 0 (T0)</span>
+                        </div>
+                        <span class="vp-info" id="infoA">No image</span>
+                    </div>
+                    <div class="canvas-wrapper" id="wrapperA">
+                        <canvas id="canvasA"></canvas>
+                        <div class="canvas-placeholder" id="placeholderA">
+                            <i data-lucide="image"></i>
+                            <p>Select an experiment pair to view Day 1</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="viewport-card">
+                    <div class="viewport-header">
+                        <div class="vp-title">
+                            <span class="day-badge day6">DAY 6</span>
+                            <span id="titleB">Timepoint 1 (T1)</span>
+                        </div>
+                        <span class="vp-info" id="infoB">No image</span>
+                    </div>
+                    <div class="canvas-wrapper" id="wrapperB">
+                        <canvas id="canvasB"></canvas>
+                        <div class="canvas-placeholder" id="placeholderB">
+                            <i data-lucide="image"></i>
+                            <p>Select an experiment pair to view Day 6</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="data-matrix-panel">
+                <div class="matrix-bar">
+                    <div class="matrix-title">
+                        <i data-lucide="table"></i>
+                        <h3>Cell Feature Matrix</h3>
+                        <span class="count-pill" id="cellCountPill">0 Objects Detected</span>
+                    </div>
+
+                    <div class="matrix-actions">
+                        <button class="btn-excel" id="btnExportExcelTable">
+                            <i data-lucide="download"></i> Download Excel Report (.xlsx)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="dt-tab-bar">
+                    <button class="dt-tab-btn active" id="dtTabConsole">
+                        <i data-lucide="terminal"></i> Console
+                    </button>
+                    <button class="dt-tab-btn" id="dtTabDay1">
+                        <i data-lucide="calendar"></i> Day 1 (T0) <span class="tab-badge">0</span>
+                    </button>
+                    <button class="dt-tab-btn" id="dtTabDay6">
+                        <i data-lucide="calendar"></i> Day 6 (T1) <span class="tab-badge">0</span>
+                    </button>
+                    <button class="dt-tab-btn" id="dtTabMatch">
+                        <i data-lucide="shuffle"></i> Match <span class="tab-badge" id="matchBadge">0</span>
+                    </button>
+                </div>
+
+                <div class="dt-tab-content active" id="dtContentConsole">
+                    <div class="log-console" id="logConsoleContent">
+                        <div class="log-entry log-info">
+                            <span class="log-time">[--:--:--]</span> Application started. Loading experiment pairs...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dt-tab-content" id="dtContentDay1">
+                    <div class="table-container">
+                        <table class="styled-table">
+                            <thead>
+                                <tr>
+                                    <th>Cell ID</th>
+                                    <th>Model Engine</th>
+                                    <th>Centroid (X, Y)</th>
+                                    <th>Overlap</th>
+                                    <th>Area</th>
+                                    <th>Perimeter</th>
+                                    <th>Circularity</th>
+                                    <th>Solidity</th>
+                                    <th>Aspect R.</th>
+                                    <th>Eccentricity</th>
+                                    <th>Mean Int.</th>
+                                    <th>Min/Max Int.</th>
+                                    <th>Integ. Int.</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBodyDay1">
+                                <tr><td colspan="14" class="empty-table-msg">Run segmentation for Day 1 (T0).</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="dt-tab-content" id="dtContentDay6">
+                    <div class="table-container">
+                        <table class="styled-table">
+                            <thead>
+                                <tr>
+                                    <th>Cell ID</th>
+                                    <th>Model Engine</th>
+                                    <th>Centroid (X, Y)</th>
+                                    <th>Overlap</th>
+                                    <th>Area</th>
+                                    <th>Perimeter</th>
+                                    <th>Circularity</th>
+                                    <th>Solidity</th>
+                                    <th>Aspect R.</th>
+                                    <th>Eccentricity</th>
+                                    <th>Mean Int.</th>
+                                    <th>Min/Max Int.</th>
+                                    <th>Integ. Int.</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBodyDay6">
+                                <tr><td colspan="14" class="empty-table-msg">Run segmentation for Day 6 (T1).</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="dt-tab-content" id="dtContentMatch">
+                    <div class="table-container">
+                        <table class="styled-table">
+                            <thead>
+                                <tr>
+                                    <th>Day 1 (T0)</th>
+                                    <th>Day 6 (T1)</th>
+                                    <th>Status</th>
+                                    <th>Distance (px)</th>
+                                    <th>IoU</th>
+                                    <th>Size Ratio</th>
+                                    <th>Score</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBodyMatch">
+                                <tr><td colspan="8" class="empty-table-msg">First run segmentation for both time points, then click the "Match Cells" button.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+        </main>
+    </div>
+
+    <div id="modalXaiGuide" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <i data-lucide="help-circle" class="modal-icon"></i>
+                    <h3>Calculation Formulas & Model Parameter Guide (XAI)</h3>
+                </div>
+                <button class="modal-close" id="btnCloseXaiModal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="xai-section">
+                    <h4>📐 Object Biometric Metrics & Mathematical Formulas</h4>
+                    <p class="xai-desc">Quantitative biological features extracted for each object after segmentation are calculated using the following standard formulas:</p>
+                    
+                    <div class="formula-grid">
+                        <div class="formula-card">
+                            <div class="formula-title">1. Centroid (X, Y)</div>
+                            <div class="formula-box">$$C_x = \frac{M_{10}}{M_{00}},\quad C_y = \frac{M_{01}}{M_{00}}$$</div>
+                            <div class="formula-explanation">The centroid of the object in pixels is found using image spatial moments ($M_{00}, M_{10}, M_{01}$).</div>
+                        </div>
+
+                        <div class="formula-card">
+                            <div class="formula-title">2. Object Area (A)</div>
+                            <div class="formula-box">$$A = \sum_{(x,y) \in \text{Mask}} 1$$</div>
+                            <div class="formula-explanation">Total number of pixels in the object's binary mask. Unit: $\text{px}^2$.</div>
+                        </div>
+
+                        <div class="formula-card">
+                            <div class="formula-title">3. Perimeter (P)</div>
+                            <div class="formula-box">$$P = \text{ArcLength}(\text{Contour})$$</div>
+                            <div class="formula-explanation">Total arc length of the outer contour boundary pixels is calculated using the OpenCV <code>arcLength</code> function.</div>
+                        </div>
+
+                        <div class="formula-card">
+                            <div class="formula-title">4. Circularity (C)</div>
+                            <div class="formula-box">$$C = \frac{4 \pi A}{P^2}$$</div>
+                            <div class="formula-explanation">How closely the object resembles a circle. Perfect circle = $1.0$, indented or irregular shapes approach $0.0$.</div>
+                        </div>
+
+                        <div class="formula-card">
+                            <div class="formula-title">5. Solidity (S)</div>
+                            <div class="formula-box">$$S = \frac{\text{Area}}{\text{Convex Hull Area}}$$</div>
+                            <div class="formula-explanation">Ratio of the object's area to its convex hull. Smooth shapes = $1.0$, branched/indented shapes yield smaller values.</div>
+                        </div>
+
+                        <div class="formula-card">
+                            <div class="formula-title">6. Aspect Ratio (AR)</div>
+                            <div class="formula-box">$$AR = \frac{a}{b}$$</div>
+                            <div class="formula-explanation">Ratio of the major axis ($a$) length to the minor axis ($b$) length of the ellipse fitted to the object.</div>
+                        </div>
+
+                        <div class="formula-card">
+                            <div class="formula-title">7. Eccentricity (e)</div>
+                            <div class="formula-box">$$e = \sqrt{1 - \left(\frac{b}{a}\right)^2}$$</div>
+                            <div class="formula-explanation">Degree of elongation. $e = 0$ for a circle, approaches $1.0$ for elliptical/elongated objects.</div>
+                        </div>
+
+                        <div class="formula-card">
+                            <div class="formula-title">8. Mean Intensity (μ)</div>
+                            <div class="formula-box">$$\mu = \frac{1}{N} \sum_{(x,y) \in \text{Mask}} I(x,y)$$</div>
+                            <div class="formula-explanation">Average brightness of pixels under the cell mask in the original grayscale image ($I \in [0, 255]$).</div>
+                        </div>
+
+                        <div class="formula-card">
+                            <div class="formula-title">9. Integrated Fluorescence Signal (Integrated Intensity)</div>
+                            <div class="formula-box">$$I_{\text{int}} = \sum_{(x,y) \in \text{Mask}} I(x,y) = N \cdot \mu$$</div>
+                            <div class="formula-explanation">Total fluorescence/signal intensity of the cell. It is the product of area and mean intensity.</div>
+                        </div>
+
+                        <div class="formula-card">
+                            <div class="formula-title">10. Pixel Deviation (Std Intensity - σ)</div>
+                            <div class="formula-box">$$\sigma = \sqrt{\frac{1}{N} \sum_{(x,y) \in \text{Mask}} (I(x,y) - \mu)^2}$$</div>
+                            <div class="formula-explanation">Measures intra-cell signal heterogeneity / textural variation.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="xai-section">
+                    <h4>⚙️ AI Model Segmentation Parameters Guide</h4>
+                    <div class="param-guide-grid">
+                        <div class="param-guide-card">
+                            <span class="param-badge">Cell Diameter</span>
+                            <p>Estimated average diameter of cells in pixels. If <code>0.0</code> is given, the model auto-estimates the diameter. For typical organoids, 30-60 px is ideal. For cells, 15-30 px is suitable.</p>
+                        </div>
+                        <div class="param-guide-card">
+                            <span class="param-badge">Flow Threshold</span>
+                            <p>Controls the accuracy of flow fields from cell center to boundary (0.0 - 1.0). Low values (e.g. 0.2) filter out objects with erroneous boundaries; high values (e.g. 0.8) capture smoother boundaries but increase false detection risk. Default 0.40 is a balanced choice.</p>
+                        </div>
+                        <div class="param-guide-card">
+                            <span class="param-badge">Cell Probability Threshold</span>
+                            <p>Probability threshold for a pixel belonging to a cell (-6.0 to +6.0). Default is <code>-1.0</code>. As the value is lowered (e.g. -3.0), faint/pale organoids are found; as it is raised (e.g. 2.0), only prominent objects are selected. Fine-tune based on cell density.</p>
+                        </div>
+                        <div class="param-guide-card">
+                            <span class="param-badge">Tiling & GPU Memory</span>
+                            <p>Images are processed by dividing into 512×512 pixel tiles with 20% overlap to prevent Out-of-Memory (OOM) errors on cards like the GTX 1650 Ti (4 GB VRAM). Results are seamlessly merged using soft blending. Batch size is set to 1.</p>
+                        </div>
+                        <div class="param-guide-card">
+                            <span class="param-badge">Preview Mode</span>
+                            <p>Performs segmentation by cropping only the visible viewport. Ideal for quick testing and parameter tuning instead of processing the full image. Results are automatically placed in full image coordinates.</p>
+                        </div>
+                        <div class="param-guide-card">
+                            <span class="param-badge">Model Checkpoint Selection</span>
+                            <p><b>Cyto3:</b> Most current general cytoplasm/organoid model. <b>Cyto2/Cyto:</b> Previous versions. <b>Nuclei:</b> For nucleus segmentation. <b>Omnipose Bact:</b> Bacteria and elongated cells. <b>Omnipose Cyto:</b> General cellular distance flow.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalObjectDetails" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <i data-lucide="search" class="modal-icon"></i>
+                    <h3 id="objModalTitle">Object Calculation Details (#1)</h3>
+                </div>
+                <button class="modal-close" id="btnCloseObjModal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body" id="objModalBody">
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="/static/js/viewer.js"></script>
+    <script src="/static/js/core/state.js"></script>
+    <script src="/static/js/core/toast.js"></script>
+    <script src="/static/js/core/logger.js"></script>
+    <script src="/static/js/core/api.js"></script>
+    <script src="/static/js/ui/modals.js"></script>
+    <script src="/static/js/ui/pairs.js"></script>
+    <script src="/static/js/ui/segmentation.js"></script>
+    <script src="/static/js/ui/table.js"></script>
+    <script src="/static/js/app.js"></script>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

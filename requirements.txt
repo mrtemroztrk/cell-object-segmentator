@@ -1,0 +1,22 @@
+# Core AI & Image Processing
+torch>=2.0.0
+torchvision
+cellpose>=3.0.0
+scipy>=1.9.0
+numpy>=1.22.0
+opencv-python-headless>=4.7.0
+scikit-image>=0.20.0
+Pillow>=9.5.0
+
+# Data & Excel Export
+pandas>=2.0.0
+openpyxl>=3.1.0
+
+# Web Framework & API Server
+fastapi>=0.100.0
+uvicorn>=0.22.0
+python-multipart>=0.0.6
+pydantic>=2.0.0
+
+# Optional Omnipose (if available in environment)
+# omnipose
