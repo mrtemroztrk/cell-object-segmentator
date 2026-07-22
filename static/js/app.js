@@ -199,6 +199,9 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btnHeaderExport').addEventListener('click', function () {
         CellDetect.api.downloadExcel();
     });
+    document.getElementById('btnExportHtml').addEventListener('click', function () {
+        CellDetect.api.downloadPairHTML();
+    });
 
     // Modal controls
     var modalXaiGuide = document.getElementById('modalXaiGuide');

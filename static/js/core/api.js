@@ -214,5 +214,15 @@ CellDetect.api = {
         } else {
             CellDetect.toast.show('Please run segmentation analysis first.', 'warning');
         }
+    },
+
+    downloadPairHTML: function () {
+        var pairName = CellDetect.state.selectedPairName;
+        if (!pairName) {
+            CellDetect.toast.show('Please select an experiment pair first.', 'warning');
+            return;
+        }
+        window.location.href = '/api/export/pair/' + encodeURIComponent(pairName) + '/html';
+        CellDetect.toast.show('Interactive HTML report is being prepared...', 'info');
     }
 };

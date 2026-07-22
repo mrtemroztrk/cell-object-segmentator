@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CellDetect Export - {{ pair_name }}</title>
+<style>
+:root {
+    --bg-dark: #07090E; --bg-panel: #0E131F; --bg-card: rgba(18,25,41,0.75);
+    --border-color: rgba(255,255,255,0.07);
+    --accent-blue: #3B82F6; --accent-cyan: #06B6D4; --accent-emerald: #10B981;
+    --accent-amber: #F59E0B; --accent-rose: #EF4444; --accent-purple: #8B5CF6;
+    --text-main: #F8FAFC; --text-sub: #94A3B8; --text-muted: #64748B;
+    --font-main: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Cascadia Code', 'JetBrains Mono', 'Consolas', monospace;
+    --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg-dark); color: var(--text-main); font-family: var(--font-main); overflow-x: hidden; }
+.export-header { background: var(--bg-panel); border-bottom: 1px solid var(--border-color); padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.export-header h1 { font-size: 1.1rem; font-weight: 700; }
+.export-header .sub { color: var(--text-sub); font-size: 0.85rem; }
+.nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.coord-pill { background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.25); border-radius: 20px; padding: 2px 12px; font-size: 0.8rem; font-family: var(--font-mono); color: var(--accent-cyan); white-space: nowrap; }
+.toolbar { background: var(--bg-panel); border-bottom: 1px solid var(--border-color); padding: 6px 16px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tool-btn { background: transparent; border: 1px solid var(--border-color); color: var(--text-sub); padding: 4px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.75rem; transition: all 0.15s; white-space: nowrap; }
+.tool-btn:hover { background: var(--bg-card-hover); color: var(--text-main); border-color: var(--accent-blue); }
+.tool-btn.active { background: rgba(59,130,246,0.15); color: var(--accent-blue); border-color: var(--accent-blue); }
+.mode-btn { background: transparent; border: 1px solid var(--border-color); color: var(--text-sub); padding: 3px 8px; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.7rem; }
+.mode-btn.active { background: var(--accent-blue); color: #fff; border-color: var(--accent-blue); }
+.slider-inline { display: flex; align-items: center; gap: 4px; font-size: 0.7rem; color: var(--text-sub); }
+.slider-inline input[type=range] { width: 50px; height: 4px; accent-color: var(--accent-blue); }
+.viewports { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border-color); }
+.viewport-card { background: var(--bg-dark); position: relative; }
+.viewport-header { background: var(--bg-panel); padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-color); }
+.vp-title { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
+.day-badge { padding: 1px 10px; border-radius: 12px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.5px; }
+.day1 { background: rgba(59,130,246,0.2); color: var(--accent-blue); }
+.day6 { background: rgba(16,185,129,0.2); color: var(--accent-emerald); }
+.vp-info { font-size: 0.7rem; color: var(--text-muted); }
+.canvas-wrapper { position: relative; width: 100%; height: 460px; overflow: hidden; cursor: crosshair; }
+.canvas-wrapper canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.table-section { padding: 8px 16px 16px; }
+.tab-bar { display: flex; gap: 2px; border-bottom: 1px solid var(--border-color); margin-bottom: 8px; }
+.tab-btn { background: transparent; border: none; color: var(--text-sub); padding: 8px 16px; cursor: pointer; font-size: 0.8rem; border-bottom: 2px solid transparent; transition: all 0.15s; }
+.tab-btn:hover { color: var(--text-main); }
+.tab-btn.active { color: var(--accent-cyan); border-bottom-color: var(--accent-cyan); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.table-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
+thead { position: sticky; top: 0; z-index: 2; }
+th { background: var(--bg-panel); color: var(--text-sub); padding: 6px 8px; text-align: left; font-weight: 600; white-space: nowrap; border-bottom: 1px solid var(--border-color); }
+td { padding: 4px 8px; border-bottom: 1px solid var(--border-color); color: var(--text-sub); font-family: var(--font-mono); font-size: 0.68rem; }
+tr:hover td { background: rgba(59,130,246,0.04); }
+tr.row-selected td { background: rgba(6,182,212,0.1); color: var(--text-main); }
+tr.row-selected td:first-child { border-left: 2px solid var(--accent-cyan); }
+.cell-id-td { font-weight: 600; color: var(--accent-cyan); }
+.empty-msg { padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.8rem; }
+.override-text { color: var(--accent-rose); font-style: italic; }
+.cell-tag-overlap { background: rgba(239,68,68,0.15); color: var(--accent-rose); padding: 1px 6px; border-radius: 8px; font-size: 0.6rem; font-weight: 600; }
+.cell-tag-single { background: rgba(16,185,129,0.15); color: var(--accent-emerald); padding: 1px 6px; border-radius: 8px; font-size: 0.6rem; font-weight: 600; }
+.btn-cell-action { background: rgba(59,130,246,0.1); border: 1px solid var(--border-color); color: var(--text-sub); padding: 2px 6px; border-radius: 4px; cursor: pointer; font-size: 0.65rem; }
+.btn-cell-action:hover { background: var(--accent-blue); color: #fff; border-color: var(--accent-blue); }
+.match-success { color: var(--accent-emerald); font-weight: 600; }
+.match-lost { color: var(--accent-amber); font-weight: 600; }
+.count-pill { background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.2); padding: 2px 10px; border-radius: 12px; font-size: 0.7rem; color: var(--accent-cyan); }
+.footer { text-align: center; padding: 8px; color: var(--text-muted); font-size: 0.65rem; border-top: 1px solid var(--border-color); }
+@media (max-width: 800px) { .viewports { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="export-header">
+<div>
+<h1>&#9670; CellDetect Export &mdash; <span id="pairTitle">{{ pair_name }}</span></h1>
+<div class="sub">Interactive snapshot &middot; {{ date }}</div>
+</div>
+<div class="nav-actions">
+<div class="coord-pill" id="coordDisplay">(&mdash;, &mdash;)</div>
+<button class="tool-btn" onclick="window.print()" title="Print or Save PDF">&#128196; Print</button>
+</div>
+</div>
+
+<div class="toolbar">
+<button class="tool-btn" id="btnResetView">&#8634; Reset</button>
+<button class="tool-btn" id="btnGridToggle">&#9776; Grid</button>
+<span class="slider-inline">Opacity: <input type="range" id="opacitySlider" min="0" max="100" value="65"><span id="valOpacity" style="min-width:28px">65%</span></span>
+<span class="slider-inline">Grid Opacity: <input type="range" id="gridOpacityInput" min="5" max="100" value="20"><span id="valGridOpacity">%20</span></span>
+<button class="mode-btn active" data-mode="overlay" id="btnModeOverlay">Overlay</button>
+<button class="mode-btn" data-mode="mask" id="btnModeMask">Mask</button>
+<button class="mode-btn" data-mode="raw" id="btnModeRaw">Raw</button>
+<span class="count-pill" id="cellCountPill">0 Objects</span>
+</div>
+
+<div class="viewports">
+<div class="viewport-card">
+<div class="viewport-header">
+<div class="vp-title"><span class="day-badge day1">DAY 1</span> <span>{{ pair_name }} (T0)</span></div>
+<span class="vp-info" id="infoA"></span>
+</div>
+<div class="canvas-wrapper" id="wrapperA"><canvas id="canvasA"></canvas></div>
+</div>
+<div class="viewport-card">
+<div class="viewport-header">
+<div class="vp-title"><span class="day-badge day6">DAY 6</span> <span>{{ pair_name }} (T1)</span></div>
+<span class="vp-info" id="infoB"></span>
+</div>
+<div class="canvas-wrapper" id="wrapperB"><canvas id="canvasB"></canvas></div>
+</div>
+</div>
+
+<div class="table-section">
+<div class="tab-bar">
+<button class="tab-btn active" data-tab="day1">Day 1 (T0) <span class="tab-badge" id="badgeD1">0</span></button>
+<button class="tab-btn" data-tab="day6">Day 6 (T1) <span class="tab-badge" id="badgeD6">0</span></button>
+<button class="tab-btn" data-tab="match">Match <span class="tab-badge" id="badgeMatch">0</span></button>
+</div>
+
+<div class="tab-content active" id="tabDay1"><div class="table-wrap"><table><thead><tr>
+<th>Cell ID</th><th>Engine</th><th>Centroid</th><th>Overlap</th><th>Area</th><th>Perim.</th><th>Circ.</th><th>Solidity</th><th>Asp.R.</th><th>Ecc.</th><th>Mean Int.</th><th>Min/Max</th><th>Integ.Int.</th>
+</tr></thead><tbody id="tbodyD1"></tbody></table></div></div>
+
+<div class="tab-content" id="tabDay6"><div class="table-wrap"><table><thead><tr>
+<th>Cell ID</th><th>Engine</th><th>Centroid</th><th>Overlap</th><th>Area</th><th>Perim.</th><th>Circ.</th><th>Solidity</th><th>Asp.R.</th><th>Ecc.</th><th>Mean Int.</th><th>Min/Max</th><th>Integ.Int.</th>
+</tr></thead><tbody id="tbodyD6"></tbody></table></div></div>
+
+<div class="tab-content" id="tabMatch"><div class="table-wrap"><table><thead><tr>
+<th>Day1</th><th>Day6</th><th>Status</th><th>Dist px</th><th>IoU</th><th>Size Ratio</th><th>Score</th>
+</tr></thead><tbody id="tbodyMatch"></tbody></table></div></div>
+</div>
+
+<div class="footer">Generated by CellDetect PRO V2 &middot; {{ date }}</div>
+
+<script>
+var EXPORT_DATA = {{ data_json | safe }};
+
+(function() {
+var D = EXPORT_DATA;
+var pairName = D.pair_name;
+
+// Images
+var imgA = new Image(); imgA.src = D.day1.image_b64;
+var imgB = new Image(); imgB.src = D.day6.image_b64;
+var overlayA = new Image(); overlayA.src = D.day1.overlay_b64 || '';
+var overlayB = new Image(); overlayB.src = D.day6.overlay_b64 || '';
+var labelA = new Image(); labelA.src = D.day1.label_b64 || '';
+var labelB = new Image(); labelB.src = D.day6.label_b64 || '';
+
+var metricsD1 = D.day1.metrics || [];
+var metricsD6 = D.day6.metrics || [];
+var contoursD1 = D.day1.contours || {};
+var contoursD6 = D.day6.contours || {};
+var colorsD1 = D.day1.colors || {};
+var colorsD6 = D.day6.colors || {};
+var matchResults = D.match_results || [];
+
+// State
+var panA = {x:0,y:0,z:1}, panB = {x:0,y:0,z:1};
+var isSynced = true;
+var viewMode = 'overlay';
+var opacity = 0.65;
+var gridEnabled = false;
+var gridOpacity = 0.2;
+var hlA = null, hlB = null; // {cellId, contour}
+var isDragging = false, dragStart = {x:0,y:0}, dragVp = null, dragPanStart = {x:0,y:0};
+
+var canvasA = document.getElementById('canvasA');
+var canvasB = document.getElementById('canvasB');
+var ctxA = canvasA.getContext('2d');
+var ctxB = canvasB.getContext('2d');
+var wrapperA = document.getElementById('wrapperA');
+var wrapperB = document.getElementById('wrapperB');
+
+function getPanZoom(vp) {
+    if (isSynced) return panA;
+    return vp === 'A' ? panA : panB;
+}
+function setPanZoom(vp, pz) {
+    if (isSynced) { panA = pz; panB = {x:pz.x, y:pz.y, z:pz.z}; }
+    else if (vp === 'A') panA = pz;
+    else panB = pz;
+}
+
+function getAffine(rect, img, vp) {
+    var pz = getPanZoom(vp);
+    var fitScale = Math.min(rect.width / img.naturalWidth, rect.height / img.naturalHeight) * 0.92;
+    var effScale = fitScale * pz.z;
+    var dw = img.naturalWidth * effScale;
+    var dh = img.naturalHeight * effScale;
+    return {fitScale:fitScale, effScale:effScale, dw:dw, dh:dh, cx:(rect.width-dw)/2+pz.x, cy:(rect.height-dh)/2+pz.y};
+}
+
+function screenToImage(sx, sy, rect, img, vp) {
+    var a = getAffine(rect, img, vp);
+    return {x:(sx-a.cx)/a.effScale, y:(sy-a.cy)/a.effScale};
+}
+
+function render() {
+    requestAnimationFrame(function() {
+        _renderVP('A', canvasA, ctxA, wrapperA, imgA, overlayA, labelA, metricsD1, colorsD1, contoursD1, 'D1');
+        _renderVP('B', canvasB, ctxB, wrapperB, imgB, overlayB, labelB, metricsD6, colorsD6, contoursD6, 'D6');
+    });
+}
+
+function _renderVP(vp, canvas, ctx, wrapper, raw, ov, lblImg, metrics, colors, contours, prefix) {
+    var rect = wrapper.getBoundingClientRect();
+    var w = Math.round(rect.width), h = Math.round(rect.height);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    ctx.clearRect(0, 0, w, h);
+    if (!raw.complete || !raw.naturalWidth) return;
+
+    var a = getAffine(rect, raw, vp);
+    var pz = getPanZoom(vp);
+
+    ctx.save();
+    ctx.translate(a.cx, a.cy);
+    ctx.scale(a.effScale, a.effScale);
+
+    if (viewMode === 'raw' || !ov.complete) {
+        ctx.drawImage(raw, 0, 0);
+    } else if (viewMode === 'mask') {
+        ctx.drawImage(ov, 0, 0);
+    } else {
+        ctx.drawImage(raw, 0, 0);
+        ctx.globalAlpha = opacity;
+        ctx.drawImage(ov, 0, 0);
+        ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+
+    // Grid
+    if (gridEnabled) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,'+gridOpacity+')';
+        ctx.lineWidth = 0.5;
+        ctx.font = '9px monospace';
+        ctx.fillStyle = 'rgba(255,255,255,'+Math.min(1,gridOpacity*2.5)+')';
+        var step = 100 * a.effScale;
+        for (var gx=0; gx<=raw.naturalWidth; gx+=100) {
+            var sx = a.cx + gx*a.effScale;
+            ctx.beginPath(); ctx.moveTo(sx,Math.max(0,a.cy)); ctx.lineTo(sx,Math.min(h,a.cy+a.dh)); ctx.stroke();
+            ctx.fillText(gx.toString(), sx+2, Math.max(12,a.cy+12));
+        }
+        for (var gy=0; gy<=raw.naturalHeight; gy+=100) {
+            var sy = a.cy + gy*a.effScale;
+            ctx.beginPath(); ctx.moveTo(Math.max(0,a.cx),sy); ctx.lineTo(Math.min(w,a.cx+a.dw),sy); ctx.stroke();
+            ctx.fillText(gy.toString(), Math.max(2,a.cx+2), Math.max(10,sy-2));
+        }
+        ctx.restore();
+    }
+
+    // Highlight
+    var hl = vp === 'A' ? hlA : hlB;
+    if (hl && hl.contour && hl.contour.length > 0) {
+        ctx.save();
+        ctx.translate(a.cx, a.cy);
+        ctx.scale(a.effScale, a.effScale);
+        ctx.beginPath();
+        ctx.moveTo(hl.contour[0].x, hl.contour[0].y);
+        for (var i=1; i<hl.contour.length; i++) ctx.lineTo(hl.contour[i].x, hl.contour[i].y);
+        ctx.closePath();
+        ctx.strokeStyle = '#FFD700';
+        ctx.lineWidth = 4;
+        ctx.shadowColor = '#FFD700';
+        ctx.shadowBlur = 20;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255,215,0,0.18)';
+        ctx.fill();
+        ctx.restore();
+    }
+
+    document.getElementById('info'+(vp==='A'?'A':'B')).textContent = raw.naturalWidth+'\u00d7'+raw.naturalHeight+'px';
+}
+
+function getLabelCellId(vp, imgX, imgY) {
+    var lblImg = vp === 'A' ? labelA : labelB;
+    if (!lblImg.complete || !lblImg.naturalWidth) return -1;
+    var c = document.createElement('canvas');
+    c.width = lblImg.naturalWidth;
+    c.height = lblImg.naturalHeight;
+    var cx = c.getContext('2d');
+    cx.drawImage(lblImg, 0, 0);
+    try {
+        var px = cx.getImageData(Math.round(imgX), Math.round(imgY), 1, 1).data;
+        return px[0] + px[1] * 256;
+    } catch(e) { return -1; }
+}
+
+function selectTableRow(cellId, prefix) {
+    var tbody = document.getElementById('tbody'+prefix);
+    if (!tbody) return;
+    var rows = tbody.querySelectorAll('tr');
+    for (var i=0; i<rows.length; i++) {
+        var r = rows[i];
+        if (r.dataset.cellId == cellId) {
+            rows.forEach(function(x){x.classList.remove('row-selected');});
+            r.classList.add('row-selected');
+            r.scrollIntoView({block:'nearest',behavior:'smooth'});
+            return true;
+        }
+    }
+    return false;
+}
+
+function highlightCell(vp, cellId, contour) {
+    if (vp === 'A') hlA = cellId > 0 ? {cellId:cellId, contour:contour||null} : null;
+    else hlB = cellId > 0 ? {cellId:cellId, contour:contour||null} : null;
+    render();
+}
+
+function clearHighlight(vp) {
+    if (vp === 'A') hlA = null; else hlB = null;
+    render();
+}
+
+function populateTable(tbodyId, metrics, contours, prefix) {
+    var tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    if (!metrics || metrics.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="13" class="empty-msg">No objects detected.</td></tr>';
+        return;
+    }
+    metrics.forEach(function(m) {
+        var tr = document.createElement('tr');
+        tr.dataset.cellId = m['Cell ID'];
+        tr.dataset.vp = prefix;
+        var isOverlap = m['Overlap Status'] === 'Overlapping / Stacked Cells';
+        var tag = isOverlap ? '<span class="cell-tag-overlap">Overlapping</span>' : '<span class="cell-tag-single">Single</span>';
+        var fmt = function(v){ return v==='Not Calculated, cells override' ? '<span class="override-text">N/C</span>' : v; };
+        tr.innerHTML =
+            '<td class="cell-id-td">#'+m['Cell ID']+'</td>'+
+            '<td>'+m['Model Engine']+'</td>'+
+            '<td>('+m['Centroid X (px)']+', '+m['Centroid Y (px)']+')</td>'+
+            '<td>'+tag+'</td>'+
+            '<td>'+fmt(m['Area (sq px)'])+'</td>'+
+            '<td>'+fmt(m['Perimeter (px)'])+'</td>'+
+            '<td>'+fmt(m['Circularity'])+'</td>'+
+            '<td>'+fmt(m['Regularity / Solidity'])+'</td>'+
+            '<td>'+fmt(m['Aspect Ratio'])+'</td>'+
+            '<td>'+fmt(m['Eccentricity'])+'</td>'+
+            '<td>'+fmt(m['Mean Intensity'])+'</td>'+
+            '<td>'+fmt(m['Min Intensity'])+' / '+fmt(m['Max Intensity'])+'</td>'+
+            '<td>'+fmt(m['Integrated Intensity'])+'</td>';
+        tr.addEventListener('click', function(e) {
+            if (e.target.closest('button')) return;
+            var vp = prefix === 'D1' ? 'A' : 'B';
+            var contoursMap = prefix === 'D1' ? contoursD1 : contoursD6;
+            var cid = m['Cell ID'];
+            var ct = contoursMap[cid] || [];
+            tbody.querySelectorAll('tr').forEach(function(r){r.classList.remove('row-selected');});
+            tr.classList.add('row-selected');
+            highlightCell(vp, cid, ct);
+        });
+        tbody.appendChild(tr);
+    });
+}
+
+function populateMatchTable(matches) {
+    var tbody = document.getElementById('tbodyMatch');
+    tbody.innerHTML = '';
+    if (!matches || matches.length === 0) {
+        var d1c = (metricsD1 || []).length;
+        var d6c = (metricsD6 || []).length;
+        var msg = (d1c > 300 || d6c > 300)
+            ? 'Matching skipped: dataset too large (' + d1c + ' / ' + d6c + ' cells).'
+            : 'No match results available.';
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-msg">' + msg + '</td></tr>';
+        return;
+    }
+    matches.forEach(function(m) {
+        var tr = document.createElement('tr');
+        var d1 = m.day1_cell !== null ? '#'+m.day1_cell : '\u2014';
+        var d6 = m.day6_cell !== null ? '#'+m.day6_cell : '\u2014';
+        var dist = m.distance_px !== null ? m.distance_px+' px' : '\u2014';
+        var isMatched = m.day1_cell !== null && m.day6_cell !== null;
+        var sClass = isMatched ? 'match-success' : 'match-lost';
+        var sText = isMatched ? 'Matched' : (m.day1_cell !== null ? 'Lost in T1' : 'New in T1');
+        var iouStr = m.iou !== null ? m.iou.toFixed(3) : '\u2014';
+        var scoreStr = m.score !== null ? m.score.toFixed(2) : '\u2014';
+        var sizeStr = m.size_ratio !== null ? Math.round(m.size_ratio*100)+'%' : '\u2014';
+        tr.innerHTML =
+            '<td class="cell-id-td">'+d1+'</td>'+
+            '<td class="cell-id-td">'+d6+'</td>'+
+            '<td><span class="'+sClass+'">'+sText+'</span></td>'+
+            '<td>'+dist+'</td>'+
+            '<td>'+iouStr+'</td>'+
+            '<td>'+sizeStr+'</td>'+
+            '<td>'+scoreStr+'</td>';
+        tr.addEventListener('click', function() {
+            tbody.querySelectorAll('tr').forEach(function(r){r.classList.remove('row-selected');});
+            tr.classList.add('row-selected');
+            // Highlight both
+            if (m.day1_cell !== null) {
+                var ct1 = contoursD1[m.day1_cell] || [];
+                highlightCell('A', m.day1_cell, ct1);
+                selectTableRow(m.day1_cell, 'D1');
+            } else { clearHighlight('A'); }
+            if (m.day6_cell !== null) {
+                var ct6 = contoursD6[m.day6_cell] || [];
+                highlightCell('B', m.day6_cell, ct6);
+                selectTableRow(m.day6_cell, 'D6');
+            } else { clearHighlight('B'); }
+        });
+        tbody.appendChild(tr);
+    });
+}
+
+// ── Events ──
+function getViewport(el) {
+    return wrapperA.contains(el) ? 'A' : 'B';
+}
+function getWrapper(vp) { return vp === 'A' ? wrapperA : wrapperB; }
+function getImage(vp) { return vp === 'A' ? imgA : imgB; }
+
+// Wheel: zoom towards cursor
+wrapperA.addEventListener('wheel', function(e) { e.preventDefault(); handleWheel(e, 'A'); }, {passive:false});
+wrapperB.addEventListener('wheel', function(e) { e.preventDefault(); handleWheel(e, 'B'); }, {passive:false});
+
+function handleWheel(e, vp) {
+    var raw = getImage(vp);
+    if (!raw.complete || !raw.naturalWidth) return;
+    var wrapper = getWrapper(vp);
+    var rect = wrapper.getBoundingClientRect();
+    var mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    var imgPt = screenToImage(mx, my, rect, raw, vp);
+    var pz = getPanZoom(vp);
+    var factor = e.ctrlKey ? 1.04 : 1.15;
+    var zf = e.deltaY < 0 ? factor : 1/factor;
+    var newZ = Math.max(0.2, Math.min(25, pz.z * zf));
+    var a = getAffine(rect, raw, vp);
+    var newEff = a.fitScale * newZ;
+    var newCx = mx - imgPt.x * newEff;
+    var newCy = my - imgPt.y * newEff;
+    var newPanX = newCx - (rect.width - raw.naturalWidth*newEff)/2;
+    var newPanY = newCy - (rect.height - raw.naturalHeight*newEff)/2;
+    setPanZoom(vp, {x:newPanX, y:newPanY, z:newZ});
+    render();
+}
+
+// Drag to pan
+wrapperA.addEventListener('mousedown', function(e) { if (e.button!==0) return; startDrag(e,'A'); });
+wrapperB.addEventListener('mousedown', function(e) { if (e.button!==0) return; startDrag(e,'B'); });
+window.addEventListener('mousemove', doDrag);
+window.addEventListener('mouseup', endDrag);
+
+function startDrag(e, vp) {
+    isDragging = true; dragVp = vp;
+    var pz = getPanZoom(vp);
+    dragStart = {x:e.clientX, y:e.clientY};
+    dragPanStart = {x:pz.x, y:pz.y};
+}
+function doDrag(e) {
+    if (!isDragging) return;
+    var pz = getPanZoom(dragVp);
+    var factor = e.ctrlKey ? 0.2 : 1.0;
+    setPanZoom(dragVp, {
+        x: dragPanStart.x + (e.clientX - dragStart.x) * factor,
+        y: dragPanStart.y + (e.clientY - dragStart.y) * factor,
+        z: pz.z
+    });
+    render();
+}
+function endDrag() { isDragging = false; }
+
+// Click: hit test
+wrapperA.addEventListener('click', function(e) { if (isDragging) return; handleClick(e, 'A'); });
+wrapperB.addEventListener('click', function(e) { if (isDragging) return; handleClick(e, 'B'); });
+
+function handleClick(e, vp) {
+    var raw = getImage(vp);
+    if (!raw.complete || !raw.naturalWidth) return;
+    var wrapper = getWrapper(vp);
+    var rect = wrapper.getBoundingClientRect();
+    var mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    var imgPt = screenToImage(mx, my, rect, raw, vp);
+    if (imgPt.x<0 || imgPt.y<0 || imgPt.x>=raw.naturalWidth || imgPt.y>=raw.naturalHeight) return;
+    var cellId = getLabelCellId(vp, imgPt.x, imgPt.y);
+    var prefix = vp === 'A' ? 'D1' : 'D6';
+    var contoursMap = vp === 'A' ? contoursD1 : contoursD6;
+    if (cellId > 0) {
+        var ct = contoursMap[cellId] || [];
+        highlightCell(vp, cellId, ct);
+        selectTableRow(cellId, prefix);
+        switchTab(prefix === 'D1' ? 'day1' : 'day6');
+    } else {
+        clearHighlight(vp);
+    }
+}
+
+// Mouse move: coords
+wrapperA.addEventListener('mousemove', function(e) { coordMove(e, 'A'); });
+wrapperB.addEventListener('mousemove', function(e) { coordMove(e, 'B'); });
+function coordMove(e, vp) {
+    var raw = getImage(vp);
+    if (!raw.complete || !raw.naturalWidth) return;
+    var wrapper = getWrapper(vp);
+    var rect = wrapper.getBoundingClientRect();
+    var mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    var imgPt = screenToImage(mx, my, rect, raw, vp);
+    if (imgPt.x>=0 && imgPt.y>=0 && imgPt.x<raw.naturalWidth && imgPt.y<raw.naturalHeight) {
+        document.getElementById('coordDisplay').textContent = '('+Math.round(imgPt.x)+', '+Math.round(imgPt.y)+')';
+    }
+}
+
+// Tab switching
+var tabBtns = document.querySelectorAll('.tab-btn');
+tabBtns.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        switchTab(this.dataset.tab);
+    });
+});
+function switchTab(tab) {
+    tabBtns.forEach(function(b){b.classList.remove('active');});
+    document.querySelectorAll('.tab-content').forEach(function(c){c.classList.remove('active');});
+    var activeBtn = document.querySelector('.tab-btn[data-tab="'+tab+'"]');
+    if (activeBtn) activeBtn.classList.add('active');
+    var content = document.getElementById('tab'+tab.charAt(0).toUpperCase()+tab.slice(1));
+    if (content) content.classList.add('active');
+}
+
+// Toolbar
+document.getElementById('btnResetView').addEventListener('click', function() {
+    panA = {x:0,y:0,z:1}; panB = {x:0,y:0,z:1};
+    render();
+});
+document.getElementById('btnGridToggle').addEventListener('click', function() {
+    gridEnabled = !gridEnabled;
+    this.classList.toggle('active', gridEnabled);
+    render();
+});
+document.getElementById('opacitySlider').addEventListener('input', function(e) {
+    opacity = parseInt(e.target.value)/100;
+    document.getElementById('valOpacity').textContent = e.target.value+'%';
+    render();
+});
+document.getElementById('gridOpacityInput').addEventListener('input', function(e) {
+    gridOpacity = parseInt(e.target.value)/100;
+    document.getElementById('valGridOpacity').textContent = e.target.value+'%';
+    render();
+});
+var modeBtns = document.querySelectorAll('.mode-btn');
+modeBtns.forEach(function(b) {
+    b.addEventListener('click', function() {
+        modeBtns.forEach(function(x){x.classList.remove('active');});
+        b.classList.add('active');
+        viewMode = b.dataset.mode;
+        render();
+    });
+});
+
+// ── Init ──
+var loadCount = 0;
+function onLoad() {
+    loadCount++;
+    if (loadCount >= 2) {
+        populateTable('tbodyD1', metricsD1, contoursD1, 'D1');
+        populateTable('tbodyD6', metricsD6, contoursD6, 'D6');
+        populateMatchTable(matchResults);
+        document.getElementById('badgeD1').textContent = metricsD1.length;
+        document.getElementById('badgeD6').textContent = metricsD6.length;
+        document.getElementById('badgeMatch').textContent = matchResults.length;
+        document.getElementById('cellCountPill').textContent = (metricsD1.length+metricsD6.length)+' Objects';
+        render();
+        document.getElementById('coordDisplay').textContent = '(0, 0)';
+    }
+}
+imgA.onload = onLoad; imgB.onload = onLoad;
+if (imgA.complete) onLoad();
+if (imgB.complete) onLoad();
+
+// Preload overlay images
+if (overlayA.src) overlayA.onload = function(){render();};
+if (overlayB.src) overlayB.onload = function(){render();};
+
+// Also load labels
+labelA.onload = function(){};
+labelB.onload = function(){};
+
+// Set initial grid button state
+document.getElementById('btnGridToggle').classList.remove('active');
+
+// Apply active class to initial mode button
+document.querySelector('.mode-btn[data-mode="overlay"]').classList.add('active');
+
+})();
+</script>
+</body>
+</html>
